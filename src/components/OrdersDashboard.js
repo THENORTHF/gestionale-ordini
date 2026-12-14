@@ -18,6 +18,7 @@ export default function OrdersDashboard() {
   const [sottocategoria, setSottocategoria] = useState("");
   const [productOptions, setProductOptions] = useState([]);
   const [selectedOptionIds, setSelectedOptionIds] = useState([]);
+  const [minimumArea, setMinimumArea] = useState(2);
   const [altezza, setAltezza] = useState("");
   const [larghezza, setLarghezza] = useState("");
   const [colore, setColore] = useState("");
@@ -48,6 +49,17 @@ export default function OrdersDashboard() {
       .then(data => Array.isArray(data) ? setSubCategories(data) : setSubCategories([]))
       .catch(console.error);
   }, [tipoSelezionato]);
+
+  useEffect(() => {
+    if (!tipoSelezionato) { setMinimumArea(2); return; }
+    const params = new URLSearchParams({ productTypeId: tipoSelezionato });
+    if (sottocategoria) params.set("subCategoryId", sottocategoria);
+    if (customerId) params.set("customerId", customerId);
+    fetch(`${API}/api/minimum-billables/effective?${params}`)
+      .then(res => res.ok ? res.json() : { minAreaSqm: 2 })
+      .then(data => setMinimumArea(Number(data.minAreaSqm) || 0))
+      .catch(() => setMinimumArea(2));
+  }, [tipoSelezionato, sottocategoria, customerId]);
 
   useEffect(() => {
     setSelectedOptionIds([]);
@@ -233,6 +245,11 @@ export default function OrdersDashboard() {
           style={{ width: "50%", padding: 8, marginBottom: 10 }}
         />
       </div>
+      {altezza && larghezza && Number(altezza) > 0 && Number(larghezza) > 0 && (
+        <p style={{ margin: "0 0 12px", color: "#555" }}>
+          Superficie effettiva: {((Number(altezza) * Number(larghezza)) / 10000).toFixed(2)} m² · minimo: {Number(minimumArea).toFixed(2)} m² · superficie fatturabile: {Math.max((Number(altezza) * Number(larghezza)) / 10000, Number(minimumArea)).toFixed(2)} m² per pezzo
+        </p>
+      )}
 
       {productOptions.length > 0 && (
         <fieldset style={{ border: "1px solid #ddd", borderRadius: 8, padding: 12, margin: "0 0 12px" }}>
@@ -359,6 +376,9 @@ export default function OrdersDashboard() {
               {o.sub_category_name && ` (${o.sub_category_name})`} – Qty: {o.quantity}
               <br />
               Colore: {o.color} – Dim: {o.dimensions}
+              {o.pricing_breakdown && Number.isFinite(Number(o.pricing_breakdown.actualAreaSqm)) && (
+                <><br />Effettivi: {Number(o.pricing_breakdown.actualAreaSqm).toFixed(2)} m² · Fatturabili: {Number(o.pricing_breakdown.billableAreaSqm || 0).toFixed(2)} m² (minimo {Number(o.pricing_breakdown.minimumAreaSqm || 2).toFixed(2)} m²)</>
+              )}
               <br />
               Note: {o.custom_notes}
               {Array.isArray(o.product_options) && o.product_options.length > 0 && (
