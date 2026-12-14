@@ -19,6 +19,7 @@ export default function PricingPanel({ initialCustomerId = "" }) {
   const [priceSubs, setPriceSubs] = useState([]);
   const [optionSubs, setOptionSubs] = useState([]);
   const [basePrices, setBasePrices] = useState([]);
+  const [minimumRules, setMinimumRules] = useState([]);
   const [subcategoryNames, setSubcategoryNames] = useState({});
   const [discounts, setDiscounts] = useState([]);
   const [options, setOptions] = useState([]);
@@ -44,6 +45,12 @@ export default function PricingPanel({ initialCustomerId = "" }) {
   const [optionSelectionMode, setOptionSelectionMode] = useState("single");
   const [optionMode, setOptionMode] = useState("per_sqm");
   const [optionAmount, setOptionAmount] = useState("0");
+  const [minimumCustomer, setMinimumCustomer] = useState("");
+  const [minimumType, setMinimumType] = useState("");
+  const [minimumSub, setMinimumSub] = useState("");
+  const [minimumSubs, setMinimumSubs] = useState([]);
+  const [minimumArea, setMinimumArea] = useState("2");
+
   const [optionCustomer, setOptionCustomer] = useState("");
   const [optionPriceId, setOptionPriceId] = useState("");
   const [optionPriceMode, setOptionPriceMode] = useState("per_sqm");
@@ -51,14 +58,16 @@ export default function PricingPanel({ initialCustomerId = "" }) {
 
   const loadMain = useCallback(async () => {
     try {
-      const [cs, ts, ps, ds] = await Promise.all([
+      const [cs, ts, ps, ds, ms] = await Promise.all([
         request("/api/customers"), request("/api/product-types"),
-        request("/api/price-lists"), request("/api/customer-discounts")
+        request("/api/price-lists"), request("/api/customer-discounts"),
+        request("/api/minimum-billables")
       ]);
       setCustomers(Array.isArray(cs) ? cs : []);
       setTypes(Array.isArray(ts) ? ts : []);
       setBasePrices(Array.isArray(ps) ? ps : []);
       setDiscounts(Array.isArray(ds) ? ds : []);
+      setMinimumRules(Array.isArray(ms) ? ms : []);
       const fetchedSubs = await Promise.all((Array.isArray(ts) ? ts : []).map(async type => {
         const rows = await request(`/api/sub-categories?productTypeId=${type.id}`).catch(() => []);
         return Array.isArray(rows) ? rows : [];
@@ -99,6 +108,16 @@ export default function PricingPanel({ initialCustomerId = "" }) {
 
   const customerName = id => customers.find(c => String(c.id) === String(id))?.name || "Listino base";
   const typeName = id => types.find(t => String(t.id) === String(id))?.name || "—";
+  const minimumFor = row => {
+    const applicable = minimumRules.filter(rule =>
+      (rule.customer_id == null || String(rule.customer_id) === String(row.customer_id)) &&
+      (rule.product_type_id == null || String(rule.product_type_id) === String(row.product_type_id)) &&
+      (rule.sub_category_id == null || String(rule.sub_category_id) === String(row.sub_category_id))
+    );
+    const score = rule => (rule.customer_id != null ? 4 : 0) + (rule.product_type_id != null ? 2 : 0) + (rule.sub_category_id != null ? 1 : 0);
+    applicable.sort((a, b) => score(b) - score(a));
+    return Number(applicable[0]?.min_area_sqm ?? 2);
+  };
   const savePrice = async () => {
     if (!priceType || !price || !Number.isFinite(Number(price))) return setMessage("Inserisci tipo e prezzo al m².");
     try {
@@ -107,6 +126,17 @@ export default function PricingPanel({ initialCustomerId = "" }) {
       setMessage("Prezzo salvato."); setPrice(""); await loadMain();
     } catch (error) { setMessage(error.message); }
   };
+
+  const saveMinimum = async () => {
+    if (!minimumArea || !Number.isFinite(Number(minimumArea)) || Number(minimumArea) < 0) return setMessage("Inserisci un minimo fatturabile valido in m².");
+    try {
+      await request("/api/minimum-billables", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerId: minimumCustomer || null, productTypeId: minimumType || null, subCategoryId: minimumSub || null, minAreaSqm: Number(minimumArea) }) });
+      setMessage("Minimo fatturabile salvato."); await loadMain();
+    } catch (error) { setMessage(error.message); }
+  };
+
+  const removeMinimum = async id => { try { await request(`/api/minimum-billables/${id}`, { method: "DELETE" }); await loadMain(); } catch (error) { setMessage(error.message); } };
 
   const saveDiscount = async () => {
     if (!discountCustomer || !discount || !Number.isFinite(Number(discount))) return setMessage("Seleziona un cliente e inserisci la percentuale di sconto.");
@@ -173,7 +203,28 @@ export default function PricingPanel({ initialCustomerId = "" }) {
         <input type="number" min="0" step="0.01" placeholder={basePriceMode === "per_sqm" ? "Prezzo €/m²" : "Prezzo €/pezzo"} value={price} onChange={e => setPrice(e.target.value)} style={field} />
         <button onClick={savePrice}>Salva prezzo</button>
       </div>
-      <ul>{basePrices.map(row => <li key={row.id}>{customerName(row.customer_id)} · {typeName(row.product_type_id)} · {row.sub_category_id ? subcategoryNames[String(row.sub_category_id)] || "Sottocategoria" : "tutte le sottocategorie"}: €{Number(row.price_per_sqm).toFixed(2)}{row.price_mode === "fixed" ? "/pezzo" : "/m²"}</li>)}</ul>
+      <ul>{basePrices.map(row => <li key={row.id}>{customerName(row.customer_id)} · {typeName(row.product_type_id)} · {row.sub_category_id ? subcategoryNames[String(row.sub_category_id)] || "Sottocategoria" : "tutte le sottocategorie"}: €{Number(row.price_per_sqm).toFixed(2)}{row.price_mode === "fixed" ? "/pezzo" : "/m²"} · minimo {minimumFor(row).toFixed(2)} m²</li>)}</ul>
+    </section>
+
+    <section style={box}>
+      <h3>Minimo fatturabile (m²)</h3>
+      <p>Il valore iniziale è 2 m² per tutti. Puoi sostituirlo per un prodotto, una sottocategoria o un singolo cliente.</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {customerSelect(minimumCustomer, e => setMinimumCustomer(e.target.value), "Cliente", true)}
+        <select value={minimumType} onChange={e => { setMinimumType(e.target.value); setMinimumSub(""); loadSubs(e.target.value, setMinimumSubs); }} style={field}>
+          <option value="">Tutti i prodotti</option>{types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+        <select value={minimumSub} onChange={e => setMinimumSub(e.target.value)} style={field} disabled={!minimumType}>
+          <option value="">Tutte le sottocategorie</option>{minimumSubs.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <input type="number" min="0" step="0.01" value={minimumArea} onChange={e => setMinimumArea(e.target.value)} style={{ ...field, minWidth: 120 }} aria-label="Minimo fatturabile in m²" />
+        <span style={{ alignSelf: "center" }}>m²</span>
+        <button onClick={saveMinimum}>Salva minimo</button>
+      </div>
+      <ul>{minimumRules.map(row => <li key={row.id}>
+        {row.customer_name || "Tutti i clienti"} · {row.product_type_name || "Tutti i prodotti"}{row.sub_category_name ? ` · ${row.sub_category_name}` : ""}: minimo {Number(row.min_area_sqm).toFixed(2)} m²
+        <button onClick={() => removeMinimum(row.id)} style={{ marginLeft: 6 }}>Elimina</button>
+      </li>)}</ul>
     </section>
 
     <section style={box}>
