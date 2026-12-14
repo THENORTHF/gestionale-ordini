@@ -155,6 +155,9 @@ export default function ScanOrderPage() {
       </p>
       <p><strong>Quantità:</strong> {order.quantity}</p>
       <p><strong>Dimensioni:</strong> {order.dimensions}</p>
+      {order.pricing_breakdown && Number.isFinite(Number(order.pricing_breakdown.actualAreaSqm)) && (
+        <p><strong>Superficie:</strong> {Number(order.pricing_breakdown.actualAreaSqm).toFixed(2)} m² effettivi · {Number(order.pricing_breakdown.billableAreaSqm || 0).toFixed(2)} m² fatturabili (minimo {Number(order.pricing_breakdown.minimumAreaSqm || 2).toFixed(2)} m²)</p>
+      )}
       <p><strong>Colore:</strong> {order.color}</p>
       {Array.isArray(order.product_options) && order.product_options.length > 0 && (
         <p><strong>Opzioni:</strong> {order.product_options.map(option => `${option.groupName || option.group_name}: ${option.name}`).join(" · ")}</p>
@@ -221,6 +224,9 @@ export default function ScanOrderPage() {
           <div><strong>Opzioni:</strong> {order.product_options.map(option => option.name).join(", ")}</div>
         )}
         <div style={{ margin: '4px 0' }}><strong>Dim:</strong> {order.dimensions}</div>
+        {order.pricing_breakdown && Number.isFinite(Number(order.pricing_breakdown.actualAreaSqm)) && (
+          <div><strong>m²:</strong> {Number(order.pricing_breakdown.actualAreaSqm).toFixed(2)} effettivi · {Number(order.pricing_breakdown.billableAreaSqm || 0).toFixed(2)} fatturabili · min. {Number(order.pricing_breakdown.minimumAreaSqm || 2).toFixed(2)}</div>
+        )}
         <div
           style={{
             alignSelf: 'center',
