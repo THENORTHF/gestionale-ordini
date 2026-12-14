@@ -2,11 +2,13 @@
 import React, { useState, useEffect } from "react";
 import WorkersPanel from "./WorkersPanel";
 import CustomersPanel from "./CustomersPanel";
+import PricingPanel from "./PricingPanel";
 
 const API = process.env.REACT_APP_API_URL;
 
 export default function SettingsPanel() {
   const [activeTab, setActiveTab] = useState("productTypes");
+  const [pricingCustomerId, setPricingCustomerId] = useState("");
 
   return (
     <div style={{ maxWidth: 800, margin: "auto", padding: 20 }}>
@@ -38,8 +40,8 @@ export default function SettingsPanel() {
       {activeTab === "productTypes" && <ProductTypesSection />}
       {activeTab === "subCategories" && <SubCategoriesSection />}
       {activeTab === "colorIncrements" && <ColorIncrementsSection />}
-      {activeTab === "priceLists" && <PriceListsSection />}
-      {activeTab === "customers" && <CustomersPanel />}
+      {activeTab === "priceLists" && <PricingPanel initialCustomerId={pricingCustomerId} />}
+      {activeTab === "customers" && <CustomersPanel onManagePricing={(id) => { setPricingCustomerId(String(id)); setActiveTab("priceLists"); }} />}
       {activeTab === "workers" && <WorkersPanel />}
       {activeTab === "workStatuses" && <WorkStatusesSection />}
     </div>
@@ -270,85 +272,6 @@ function ColorIncrementsSection() {
               <li key={c.id}>{c.color} – {c.percent_increment}%</li>
             ))
           : <li>Nessun colore configurato</li>
-        }
-      </ul>
-    </div>
-  );
-}
-
-// --- Listini
-function PriceListsSection() {
-  const [lists, setLists] = useState([]);
-  const [customerId, setCustomerId] = useState("");
-  const [productTypeId, setProductTypeId] = useState("");
-  const [subCategoryId, setSubCategoryId] = useState("");
-  const [pricePerSqm, setPricePerSqm] = useState(0);
-
-  useEffect(() => {
-    fetch(`${API}/api/price-lists`)
-      .then(res => res.json())
-      .then(data => Array.isArray(data) ? setLists(data) : setLists([]))
-      .catch(console.error);
-  }, []);
-
-  const add = async () => {
-    if (!customerId || !productTypeId) return;
-    try {
-      const res = await fetch(`${API}/api/price-lists`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerId, productTypeId, subCategoryId, pricePerSqm }),
-      });
-      const created = await res.json();
-      setLists([created, ...lists]);
-      setCustomerId("");
-      setProductTypeId("");
-      setSubCategoryId("");
-      setPricePerSqm(0);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  return (
-    <div>
-      <h2>Listini al mq</h2>
-      <div style={{ marginBottom: 10 }}>
-        <input
-          placeholder="Customer ID"
-          value={customerId}
-          onChange={e => setCustomerId(e.target.value)}
-          style={{ marginRight: 8, width: 100 }}
-        />
-        <input
-          placeholder="ProductType ID"
-          value={productTypeId}
-          onChange={e => setProductTypeId(e.target.value)}
-          style={{ marginRight: 8, width: 120 }}
-        />
-        <input
-          placeholder="SubCategory ID"
-          value={subCategoryId}
-          onChange={e => setSubCategoryId(e.target.value)}
-          style={{ marginRight: 8, width: 120 }}
-        />
-        <input
-          type="number"
-          placeholder="Prezzo/m²"
-          value={pricePerSqm}
-          onChange={e => setPricePerSqm(Number(e.target.value))}
-          style={{ marginRight: 8, width: 100 }}
-        />
-        <button onClick={add}>Aggiungi</button>
-      </div>
-      <ul>
-        {lists.length > 0
-          ? lists.map(pl => (
-              <li key={pl.id}>
-                Cust {pl.customer_id}, Tipo {pl.product_type_id}, Sub {pl.sub_category_id}, €{pl.price_per_sqm}/m²
-              </li>
-            ))
-          : <li>Nessun listino configurato</li>
         }
       </ul>
     </div>
