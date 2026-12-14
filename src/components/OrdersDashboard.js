@@ -16,6 +16,8 @@ export default function OrdersDashboard() {
   const [tipoSelezionato, setTipoSelezionato] = useState("");
   const [subCategories, setSubCategories] = useState([]);
   const [sottocategoria, setSottocategoria] = useState("");
+  const [productOptions, setProductOptions] = useState([]);
+  const [selectedOptionIds, setSelectedOptionIds] = useState([]);
   const [altezza, setAltezza] = useState("");
   const [larghezza, setLarghezza] = useState("");
   const [colore, setColore] = useState("");
@@ -47,6 +49,31 @@ export default function OrdersDashboard() {
       .catch(console.error);
   }, [tipoSelezionato]);
 
+  useEffect(() => {
+    setSelectedOptionIds([]);
+    if (!tipoSelezionato) return setProductOptions([]);
+    const url = new URL(`${API}/api/product-options`);
+    url.searchParams.set("productTypeId", tipoSelezionato);
+    if (sottocategoria) url.searchParams.set("subCategoryId", sottocategoria);
+    if (customerId) url.searchParams.set("customerId", customerId);
+    fetch(url.toString())
+      .then(res => res.ok ? res.json() : [])
+      .then(data => {
+        const options = Array.isArray(data) ? data : [];
+        setProductOptions(options);
+        const defaults = [];
+        const seenGroups = new Set();
+        options.forEach(option => {
+          if (option.selection_mode === "single" && !seenGroups.has(option.group_name)) {
+            defaults.push(option.id);
+            seenGroups.add(option.group_name);
+          }
+        });
+        setSelectedOptionIds(defaults);
+      })
+      .catch(() => setProductOptions([]));
+  }, [tipoSelezionato, sottocategoria, customerId]);
+
   // Carica ordini esistenti (facoltativo, per popolare la lista sotto)
   useEffect(() => {
     fetch(`${API}/api/orders`)
@@ -72,6 +99,7 @@ export default function OrdersDashboard() {
         dimensions: `${Number(altezza)} x ${Number(larghezza)}`,
         color: colore,
         customNotes: personalizzazioni,
+        selectedOptionIds,
         quantity: quantita,
         phoneNumber: telefono || null,
         address: indirizzo || null
@@ -114,6 +142,7 @@ export default function OrdersDashboard() {
         setQuantita(1);
         setTipoSelezionato("");
         setSottocategoria("");
+        setSelectedOptionIds([]);
         setAltezza("");
         setLarghezza("");
         setColore("");
@@ -205,6 +234,48 @@ export default function OrdersDashboard() {
         />
       </div>
 
+      {productOptions.length > 0 && (
+        <fieldset style={{ border: "1px solid #ddd", borderRadius: 8, padding: 12, margin: "0 0 12px" }}>
+          <legend>Opzioni prodotto</legend>
+          {[...new Set(productOptions.map(option => option.group_name))].map(group => (
+            <div key={group} style={{ marginBottom: 10 }}>
+              <strong>{group}</strong>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", marginTop: 4 }}>
+                {productOptions.filter(option => option.group_name === group).map(option => {
+                  const checked = selectedOptionIds.includes(option.id);
+                  const label = option.effective_price_mode === "per_sqm"
+                    ? `+€${Number(option.effective_amount).toFixed(2)}/m²`
+                    : option.effective_price_mode === "percent"
+                      ? `+${Number(option.effective_amount)}%`
+                      : `+€${Number(option.effective_amount).toFixed(2)}`;
+                  return (
+                    <label key={option.id} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={event => {
+                          setSelectedOptionIds(current => {
+                            if (!event.target.checked) return current.filter(id => id !== option.id);
+                            if (option.selection_mode === "single") {
+                              const sameGroupIds = productOptions
+                                .filter(item => item.group_name === option.group_name && item.selection_mode === "single")
+                                .map(item => item.id);
+                              return [...current.filter(id => !sameGroupIds.includes(id)), option.id];
+                            }
+                            return current.includes(option.id) ? current : [...current, option.id];
+                          });
+                        }}
+                      />
+                      {option.name} <small style={{ opacity: 0.7 }}>{label}</small>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </fieldset>
+      )}
+
       <input
         placeholder="Colore"
         value={colore}
@@ -290,6 +361,12 @@ export default function OrdersDashboard() {
               Colore: {o.color} – Dim: {o.dimensions}
               <br />
               Note: {o.custom_notes}
+              {Array.isArray(o.product_options) && o.product_options.length > 0 && (
+                <>
+                  <br />
+                  Opzioni: {o.product_options.map(option => `${option.groupName || option.group_name}: ${option.name}`).join(" · ")}
+                </>
+              )}
               <br />
               {o.manual_price != null && (
                 <span><strong>Prezzo manuale:</strong> €{Number(o.manual_price).toFixed(2)} – </span>
