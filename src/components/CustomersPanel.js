@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 
 const API = process.env.REACT_APP_API_URL;
 
-export default function CustomersPanel() {
+export default function CustomersPanel({ onManagePricing }) {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -182,6 +182,7 @@ export default function CustomersPanel() {
                   </div>
                 </div>
                 <button onClick={() => edit(c)}>Modifica</button>
+                <button onClick={() => onManagePricing?.(c.id)}>Listino cliente</button>
                 <button onClick={() => remove(c.id)}>Elimina</button>
               </div>
             ))
