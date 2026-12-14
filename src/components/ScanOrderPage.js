@@ -156,6 +156,9 @@ export default function ScanOrderPage() {
       <p><strong>Quantità:</strong> {order.quantity}</p>
       <p><strong>Dimensioni:</strong> {order.dimensions}</p>
       <p><strong>Colore:</strong> {order.color}</p>
+      {Array.isArray(order.product_options) && order.product_options.length > 0 && (
+        <p><strong>Opzioni:</strong> {order.product_options.map(option => `${option.groupName || option.group_name}: ${option.name}`).join(" · ")}</p>
+      )}
 
       <div style={{ margin: '20px 0' }}>
         <label>
@@ -214,6 +217,9 @@ export default function ScanOrderPage() {
         <div><strong>Tipo:</strong> {order.product_type_name}</div>
         <div><strong>Sottocat.:</strong> {order.sub_category_name}</div>
         <div><strong>Colore:</strong> {order.color}</div>
+        {Array.isArray(order.product_options) && order.product_options.length > 0 && (
+          <div><strong>Opzioni:</strong> {order.product_options.map(option => option.name).join(", ")}</div>
+        )}
         <div style={{ margin: '4px 0' }}><strong>Dim:</strong> {order.dimensions}</div>
         <div
           style={{
