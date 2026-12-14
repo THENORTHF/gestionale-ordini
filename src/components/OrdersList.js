@@ -507,7 +507,14 @@ export default function OrdersList() {
                 ) : (
                   <td>€{effective.toFixed(2)}</td>
                 )}
-                <td>{o.custom_notes}</td>
+                <td>
+                  {o.custom_notes}
+                  {Array.isArray(o.product_options) && o.product_options.length > 0 && (
+                    <div style={{ fontSize: 12, marginTop: 4 }}>
+                      {o.product_options.map(option => `${option.groupName || option.group_name}: ${option.name}`).join(" · ")}
+                    </div>
+                  )}
+                </td>
                 <td>{new Date(o.created_at).toLocaleDateString()}</td>
                 <td>
                   <select
