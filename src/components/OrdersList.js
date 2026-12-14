@@ -485,7 +485,14 @@ export default function OrdersList() {
                 <td>{o.sub_category_name}</td>
                 <td>{o.quantity}</td>
                 <td>{o.color}</td>
-                <td>{o.dimensions}</td>
+                <td>
+                  {o.dimensions}
+                  {o.pricing_breakdown && Number.isFinite(Number(o.pricing_breakdown.actualAreaSqm)) && (
+                    <div style={{ fontSize: 11, opacity: 0.75 }}>
+                      Effettivi: {Number(o.pricing_breakdown.actualAreaSqm).toFixed(2)} m² · Fatturabili: {Number(o.pricing_breakdown.billableAreaSqm || 0).toFixed(2)} m² (min. {Number(o.pricing_breakdown.minimumAreaSqm || 2).toFixed(2)} m²)
+                    </div>
+                  )}
+                </td>
                 {isAdmin() ? (
                   <td>
                     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
